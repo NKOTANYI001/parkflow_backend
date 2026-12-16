@@ -91,6 +91,60 @@ describe('Payment-before-release rule (Activity 5)', () => {
     expect(duplicate.body.error.code).toBe('CONFLICT');
   });
 
+  test('PENDING mobile money keeps the slot until it is confirmed SUCCESS', async () => {
+    const entry = await enter('PAY 150');
+    const { id: sessionId, slotId } = entry.body.data.session;
+    const quote = await ctx.request(ctx.app)
+      .post('/api/parking/checkout')
+      .set(auth(cashier))
+      .send({ sessionId });
+    const fee = quote.body.data.quote.fee;
+
+    const pending = await pay({
+      sessionId,
+      method: 'MOBILE_MONEY',
+      amount: fee,
+      simulatePending: true,
+    });
+    expect(pending.status).toBe(201);
+    expect(pending.body.data.payment).toMatchObject({
+      status: 'PENDING',
+      simulatedResult: 'SIMULATED_PENDING',
+    });
+    expect(pending.body.data.session.status).toBe('ACTIVE');
+    expect(pending.body.data.slot).toBeNull();
+    expect((await slotState(slotId)).status).toBe('OCCUPIED');
+
+    const conflict = await pay({
+      sessionId,
+      method: 'MOBILE_MONEY',
+      amount: fee,
+      simulateFailure: true,
+      simulatePending: true,
+    });
+    expect(conflict.status).toBe(400);
+
+    const confirm = await ctx.request(ctx.app)
+      .post(`/api/payments/${pending.body.data.payment.id}/confirm`)
+      .set(auth(cashier))
+      .send({});
+    expect(confirm.status).toBe(200);
+    expect(confirm.body.data.payment.status).toBe('SUCCESS');
+    expect(confirm.body.data.session.status).toBe('COMPLETED');
+    expect(confirm.body.data.slot).toMatchObject({ status: 'AVAILABLE' });
+    expect((await slotState(slotId)).status).toBe('AVAILABLE');
+    expect(confirm.body.data.receipt).toMatchObject({
+      amount: fee,
+      reference: pending.body.data.payment.reference,
+    });
+
+    const again = await ctx.request(ctx.app)
+      .post(`/api/payments/${pending.body.data.payment.id}/confirm`)
+      .set(auth(cashier))
+      .send({});
+    expect(again.status).toBe(409);
+  });
+
   test('manager can void a payment and confirm a check-out without a payment', async () => {
     const entry = await enter('PAY 200');
     const { id: sessionId, slotId } = entry.body.data.session;

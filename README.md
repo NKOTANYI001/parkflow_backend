@@ -50,7 +50,7 @@ guarantees with far less infrastructure.
 ## 2. Requirements & quick start
 
 ```bash
-cd FirstName_LastName_ParkFlow_Backend
+cd Shami_Tresor_ParkFlow_Backend
 npm install
 cp .env.example .env          # Windows: copy .env.example .env
 npm run setup                 # migrations + seed (idempotent)
@@ -104,7 +104,7 @@ them. `.env` and `*.db` files are git-ignored; `.env.example` has no secrets.
 ## 3. Project structure
 
 ```
-FirstName_LastName_ParkFlow_Backend/
+Shami_Tresor_ParkFlow_Backend/
 ├── migrations/001_initial.sql       # schema (10 tables + indexes)
 ├── seeds/001_seed.sql               # deterministic demo data
 ├── docs/parkflow.postman_collection.json
@@ -207,7 +207,8 @@ unauthenticated, `403` forbidden, `404` not found, `409` business conflict,
 | GET | `/parking/sessions/:id/quote` | CASHIER, MANAGER, OWNER | — | fee quote |
 | POST | `/parking/checkout` | CASHIER, MANAGER, OWNER | `{sessionId}` | fee quote (no state change) |
 | POST | `/parking/confirm` | MANAGER, OWNER | `{sessionId,reason}` | completes session without payment |
-| POST | `/payments` | CASHIER, MANAGER, OWNER | `{sessionId,method,amount,simulateFailure?}` | `{payment, session, slot, quote, receipt}` |
+| POST | `/payments` | CASHIER, MANAGER, OWNER | `{sessionId,method,amount,simulateFailure?,simulatePending?}` | `{payment, session, slot, quote, receipt}` |
+| POST | `/payments/:id/confirm` | CASHIER, MANAGER, OWNER | `{simulateFailure?}` | settles a `PENDING` payment → `{payment, session, slot, receipt}` |
 | GET | `/payments` | CASHIER, MANAGER, OWNER | `?facilityId=&status=` | `{payments}` |
 | GET | `/payments/:id/receipt` | any (scoped) | — | `{receipt}` |
 | POST | `/payments/:id/void` | MANAGER, OWNER | `{reason}` | `{payment}` (VOIDED) |
@@ -289,10 +290,22 @@ POST /api/payments
 ```
 
 `MOBILE_MONEY` returns a simulated (`SIM-*`) reference and a `SIMULATED_SUCCESS`
-result; it never contacts a real provider. `simulateFailure: true` produces a
-`FAILED` payment and leaves the session and slot untouched. A session and its
-slot are released **only** after a `SUCCESS` payment (or manager confirmation),
-and the payment insert + session update + slot update + audit rows are committed
+result; it never contacts a real provider. All four statuses in the schema are
+reachable through the API:
+
+| Status | How |
+| --- | --- |
+| `SUCCESS` | `CASH` payment, or `MOBILE_MONEY` without a simulation flag |
+| `FAILED` | `simulateFailure: true` (or confirming a `PENDING` payment with `simulateFailure: true`) |
+| `PENDING` | `simulatePending: true` on `MOBILE_MONEY`; settle with `POST /payments/:id/confirm` |
+| `VOIDED` | `POST /payments/:id/void` (manager/owner accounting correction) |
+
+`simulateFailure: true` produces a `FAILED` payment and leaves the session and
+slot untouched. `simulatePending: true` produces a `PENDING` payment that also
+leaves them untouched; only `POST /payments/:id/confirm` settling it to
+`SUCCESS` completes the session and frees the slot. A session and its slot are
+released **only** after a `SUCCESS` payment (or manager confirmation), and the
+payment insert/update + session update + slot update + audit rows are committed
 in a single transaction.
 
 ---
@@ -317,7 +330,8 @@ npm test
 Each test file boots an isolated temporary SQLite database (migrate + seed) and
 uses Supertest against the Express app, so no `.env` or running server is needed.
 Coverage includes: entry rejects an occupied slot / duplicate active plate and
-runs atomically, slot is released only after a SUCCESS payment, duplicate SUCCESS
+runs atomically, slot is released only after a SUCCESS payment (including a
+`PENDING` mobile-money payment that is later confirmed), duplicate SUCCESS
 payments are rejected, and RBAC denies an Attendant creating a payment and
 denies facility access outside the user's assignment.
 
