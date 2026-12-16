@@ -11,7 +11,8 @@
     "seed": "node src/db/seed.js",
     "setup": "npm run migrate && npm run seed",
     "test": "jest --runInBand --forceExit",
-    "lint": "node --check src/server.js"
+    "lint": "node --check src/server.js",
+    "verify:deploy": "node scripts/verify-deploy.js"
   },
   "engines": {
     "node": ">=20"

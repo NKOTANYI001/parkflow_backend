@@ -341,7 +341,38 @@ Import `docs/parkflow.postman_collection.json`. Set the `baseUrl` variable to
 `http://localhost:4000/api`; the Login request saves the JWT into the `token`
 collection variable, used by all other requests.
 
-## 10. Production / deployment
+## 10. Production / deployment (Railway)
+
+The repo contains a `Dockerfile` and `railway.toml` for a Railway Web Service.
+SQLite is a file, so the service **must have a persistent Volume**; the image
+runs `node src/db/seed.js` (migrations + idempotent seeds) before `node
+src/server.js` on every start.
+
+1. Railway → New → **Deploy from GitHub repo** → `NKOTANYI001/parkflow_backend`,
+   branch `day2-backend`. The `Dockerfile` is detected automatically.
+2. **Variables** (Railway injects `PORT` itself):
+
+   | Variable | Value |
+   | --- | --- |
+   | `NODE_ENV` | `production` |
+   | `JWT_SECRET` | 32+ random characters |
+   | `JWT_EXPIRES_IN` | `8h` |
+   | `DB_PATH` | `/app/data/parkflow.db` |
+   | `CORS_ORIGIN` | exact Netlify origin, e.g. `https://<site>.netlify.app` (comma-separated list is supported) |
+
+3. **Volumes** → add a volume with mount path `/app/data`.
+4. **Networking** → Generate Domain → `https://<service>.up.railway.app`.
+5. Verify: `npm run verify:deploy -- --url https://<service>.up.railway.app/api --origin https://<site>.netlify.app`.
+6. On Netlify, set `VITE_API_URL=https://<service>.up.railway.app/api` (Site
+   settings → Environment variables) and **redeploy**; Vite bakes it in at build
+   time. See the frontend's `INTEGRATION.md` §5.
+
+Production refuses to boot without `PORT`, `JWT_SECRET`, `DB_PATH` and
+`CORS_ORIGIN`, and rejects every browser `Origin` not in `CORS_ORIGIN` with 403.
+Back up `DB_PATH` (plus `-wal`/`-shm` while running, or use `VACUUM INTO`). No
+secrets are committed; CI/CD should inject environment variables only.
+
+Generic (non-Railway) host:
 
 ```bash
 NODE_ENV=production PORT=4000 JWT_SECRET="<32+ random chars>" \
@@ -350,6 +381,4 @@ CORS_ORIGIN=https://parkflow.example.com npm run setup
 NODE_ENV=production ... npm start
 ```
 
-Serve behind HTTPS (reverse proxy). Back up `DB_PATH` (plus `-wal`/`-shm` while
-running, or use `VACUUM INTO`). No secrets are committed; CI/CD should inject
-environment variables only.
+Serve behind HTTPS (reverse proxy).
