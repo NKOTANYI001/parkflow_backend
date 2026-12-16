@@ -239,7 +239,8 @@ function listSessions(user, { search, facilityId, status = 'ACTIVE' } = {}, db =
   const rows = db
     .prepare(
       `SELECT ps.id, ps.ticket_number, ps.plate, ps.vehicle_type, ps.phone, ps.photo_url,
-              ps.entry_time, ps.status, ps.facility_id, ps.slot_id,
+              ps.entry_time, ps.exit_time, ps.duration_minutes, ps.fee_amount,
+              ps.status, ps.facility_id, ps.slot_id,
               sl.code AS slot_code, f.name AS facility_name
        FROM parking_sessions ps
        JOIN slots sl ON sl.id = ps.slot_id
