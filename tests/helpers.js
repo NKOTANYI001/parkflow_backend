@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 /**
  * Boots an isolated, freshly migrated + seeded SQLite database and an Express
@@ -13,7 +14,7 @@ function createTestContext() {
   const dbPath = path.join(dir, 'test.db');
   process.env.NODE_ENV = 'test';
   process.env.DB_PATH = dbPath;
-  process.env.JWT_SECRET = 'test-only-jwt-secret-with-32-plus-chars';
+  process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
   process.env.CORS_ORIGIN = 'http://localhost:5173';
 
   jest.resetModules();

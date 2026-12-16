@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const crypto = require('node:crypto');
 const dotenv = require('dotenv');
 
 dotenv.config();
@@ -26,8 +27,9 @@ const config = {
   isTest: env === 'test',
   port: Number(process.env.PORT || 4000),
   jwt: {
-    // Development-only fallback; production requires an explicit secret.
-    secret: process.env.JWT_SECRET || 'dev-only-parkflow-secret-change-me-please',
+    // Production requires an explicit secret; dev/test get a per-process random
+    // secret so no secret value is ever present in the source tree or history.
+    secret: process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex'),
     expiresIn: process.env.JWT_EXPIRES_IN || '8h',
   },
   dbPath: path.resolve(
