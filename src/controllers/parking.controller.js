@@ -12,8 +12,8 @@ const {
 const entryHandler = wrap((req, res) => ok(res, registerEntry(req.valid.body, req.user), 201));
 
 const sessionsHandler = wrap((req, res) => {
-  const { search, facilityId } = req.valid?.query || {};
-  ok(res, listActiveSessions(req.user, { search, facilityId }));
+  const { search, facilityId, status } = req.valid?.query || {};
+  ok(res, listActiveSessions(req.user, { search, facilityId, status }));
 });
 
 const quoteHandler = wrap((req, res) =>

@@ -26,6 +26,7 @@ const entrySchema = z.object({
 const sessionsQuery = z.object({
   search: z.string().trim().max(60).optional(),
   facilityId: z.coerce.number().int().positive().optional(),
+  status: z.enum(['ACTIVE', 'ALL']).optional(),
 });
 
 const sessionIdParam = z.object({

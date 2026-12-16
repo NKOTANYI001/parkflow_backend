@@ -223,7 +223,7 @@ function registerEntry(payload, user) {
   });
 }
 
-function listActiveSessions(user, { search, facilityId } = {}, db = getDb()) {
+function listSessions(user, { search, facilityId, status = 'ACTIVE' } = {}, db = getDb()) {
   const params = {};
   const scope = facilityId
     ? (() => {
@@ -235,6 +235,7 @@ function listActiveSessions(user, { search, facilityId } = {}, db = getDb()) {
     ? `AND (ps.plate LIKE @query OR ps.ticket_number LIKE @query OR sl.code LIKE @query)`
     : '';
   if (search) params.query = `%${String(search).trim().toUpperCase()}%`;
+  const statusClause = status === 'ALL' ? "ps.status IN ('ACTIVE','COMPLETED')" : "ps.status = 'ACTIVE'";
   const rows = db
     .prepare(
       `SELECT ps.id, ps.ticket_number, ps.plate, ps.vehicle_type, ps.phone, ps.photo_url,
@@ -243,15 +244,17 @@ function listActiveSessions(user, { search, facilityId } = {}, db = getDb()) {
        FROM parking_sessions ps
        JOIN slots sl ON sl.id = ps.slot_id
        JOIN facilities f ON f.id = ps.facility_id
-       WHERE ps.status = 'ACTIVE' AND ${scope} ${searchClause}
+       WHERE ${statusClause} AND ${scope} ${searchClause}
        ORDER BY ps.entry_time DESC, ps.id DESC`,
     )
     .all(params);
   return {
     sessions: rows.map((row) => ({
       ...row,
-      durationMinutes: durationMinutes(row.entry_time),
-      estimatedFee: calculateQuote(row).fee,
+      durationMinutes:
+        row.status === 'ACTIVE' ? durationMinutes(row.entry_time) : row.duration_minutes,
+      estimatedFee:
+        row.status === 'ACTIVE' ? calculateQuote(row).fee : row.fee_amount,
     })),
   };
 }
@@ -331,7 +334,8 @@ module.exports = {
   listSlots,
   availability,
   registerEntry,
-  listActiveSessions,
+  listActiveSessions: listSessions,
+  listSessions,
   checkoutQuote,
   confirmCheckout,
   findActiveSession,
