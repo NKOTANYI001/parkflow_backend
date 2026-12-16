@@ -5,6 +5,8 @@ const { ok } = require('../utils/response');
 const { authenticate } = require('../middleware/auth');
 const authRoutes = require('./auth.routes');
 const userRoutes = require('./user.routes');
+const facilityRoutes = require('./facility.routes');
+const parkingRoutes = require('./parking.routes');
 
 const router = express.Router();
 
@@ -17,5 +19,7 @@ router.use('/auth', authRoutes);
 // Everything below requires a valid JWT.
 router.use(authenticate);
 router.use('/users', userRoutes);
+router.use('/', facilityRoutes);
+router.use('/parking', parkingRoutes);
 
 module.exports = router;
