@@ -198,7 +198,7 @@ unauthenticated, `403` forbidden, `404` not found, `409` business conflict,
 | GET | `/health` | public | — | `{status, service, timestamp}` |
 | POST | `/auth/login` | public (stricter rate limit) | `{email,password}` | `{token, expiresIn, user}` |
 | GET | `/auth/me` | any | — | `{user, facilities}` |
-| POST | `/users` | OWNER, MANAGER | `{name,email,password,role,facilityIds}` | created user |
+| POST | `/users` | OWNER, MANAGER | `{name,email,password,role,facilityIds}` | `{user}` (created) |
 | GET | `/facilities` | any | — | `{facilities:[...]}` |
 | GET | `/slots` | any | `?facilityId=&status=` | `{slots, counts}` |
 | GET | `/availability` | any | `?facilityId=` | `{facility, total, available, occupied, outOfService, occupancyRate}` |
@@ -207,9 +207,10 @@ unauthenticated, `403` forbidden, `404` not found, `409` business conflict,
 | GET | `/parking/sessions/:id/quote` | CASHIER, MANAGER, OWNER | — | fee quote |
 | POST | `/parking/checkout` | CASHIER, MANAGER, OWNER | `{sessionId}` | fee quote (no state change) |
 | POST | `/parking/confirm` | MANAGER, OWNER | `{sessionId,reason}` | completes session without payment |
-| POST | `/payments` | CASHIER, MANAGER, OWNER | `{sessionId,method,amount,simulateFailure?}` | `{payment, session, receipt}` |
-| GET | `/payments/:id/receipt` | any (scoped) | — | receipt |
-| POST | `/payments/:id/void` | MANAGER, OWNER | `{reason}` | voided payment |
+| POST | `/payments` | CASHIER, MANAGER, OWNER | `{sessionId,method,amount,simulateFailure?}` | `{payment, session, slot, quote, receipt}` |
+| GET | `/payments` | CASHIER, MANAGER, OWNER | `?facilityId=&status=` | `{payments}` |
+| GET | `/payments/:id/receipt` | any (scoped) | — | `{receipt}` |
+| POST | `/payments/:id/void` | MANAGER, OWNER | `{reason}` | `{payment}` (VOIDED) |
 | GET | `/dashboard` | any | `?facilityId=` | KPI + payment summary |
 | GET | `/reports` | MANAGER, OWNER | `?from=&to=&facilityId=` | sessions, revenue, payment breakdown |
 | GET | `/audit-logs` | MANAGER, OWNER | `?from=&to=&action=&limit=` | `{logs}` |
@@ -300,7 +301,8 @@ in a single transaction.
 
 - Parameterized SQL only (named parameters), no string-built queries.
 - `helmet` security headers, `cors` restricted to `CORS_ORIGIN`, JSON body limit.
-- Global rate limit + stricter login rate limit.
+- Global rate limit (300 requests / 15 min per IP) + stricter login rate limit
+  (10 failed attempts / 15 min per IP), both returning `429 RATE_LIMITED`.
 - `zod` validation for bodies, params and queries; centralized error handler with
   a consistent response shape and no stack traces, secrets or SQL in responses.
 - bcrypt password hashes, short-lived JWTs, no password/token in audit details or

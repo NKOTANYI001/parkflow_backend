@@ -1,0 +1,241 @@
+{
+  "info": {
+    "name": "ParkFlow API",
+    "description": "REST API for ParkFlow parking management. Import, set baseUrl, then run Login to populate the token variable (all private requests inherit Bearer auth).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.0.0"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api", "type": "string" },
+    { "key": "token", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "00 Health & Auth",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "description": "Public liveness check."
+          }
+        },
+        {
+          "name": "Login (attendant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('token', pm.response.json().data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"attendant@parkflow.app\",\n  \"password\": \"Parkflow123!\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Any seeded user works. Saves the JWT into {{token}}."
+          }
+        },
+        {
+          "name": "Me",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/auth/me" }
+        },
+        {
+          "name": "Create user (owner/manager)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New Cashier\",\n  \"email\": \"new.cashier@parkflow.app\",\n  \"password\": \"password123\",\n  \"role\": \"CASHIER\",\n  \"facilityIds\": [1]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/users"
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 Facilities & Slots",
+      "item": [
+        { "name": "Facilities", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/facilities" } },
+        {
+          "name": "Slots",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/slots?facilityId=1" }
+        },
+        {
+          "name": "Slots (available only)",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/slots?status=AVAILABLE" }
+        },
+        {
+          "name": "Availability",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/availability?facilityId=1" }
+        }
+      ]
+    },
+    {
+      "name": "02 Parking",
+      "item": [
+        {
+          "name": "Register entry (auto slot)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plate\": \"RAD 528B\",\n  \"vehicleType\": \"CAR\",\n  \"phone\": \"+254712345678\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/parking/entry"
+          }
+        },
+        {
+          "name": "Register entry (explicit slot + photo ref)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plate\": \"RAD 529B\",\n  \"vehicleType\": \"VAN\",\n  \"slotId\": 4,\n  \"photoUrl\": \"https://example.test/photos/rad-529b.jpg\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/parking/entry"
+          }
+        },
+        {
+          "name": "Active sessions",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/parking/sessions" }
+        },
+        {
+          "name": "Active sessions (search)",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/parking/sessions?search=A2" }
+        },
+        {
+          "name": "Checkout quote",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"sessionId\": 1\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/parking/checkout",
+            "description": "Calculates duration/fee from pricing rules. Does NOT release the slot. Use the cashier token."
+          }
+        },
+        {
+          "name": "Quote by session id",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/parking/sessions/1/quote" }
+        },
+        {
+          "name": "Manager confirm (no payment)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": 2,\n  \"reason\": \"Manager waiver approved\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/parking/confirm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Payments",
+      "item": [
+        {
+          "name": "Pay cash (success)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": 1,\n  \"method\": \"CASH\",\n  \"amount\": 0\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/payments",
+            "description": "Set amount to the fee returned by Checkout quote. Only a SUCCESS payment completes the session and frees the slot. Use the cashier token."
+          }
+        },
+        {
+          "name": "Pay mobile money (simulated success)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": 3,\n  \"method\": \"MOBILE_MONEY\",\n  \"amount\": 0\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/payments"
+          }
+        },
+        {
+          "name": "Pay mobile money (simulated failure)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": 3,\n  \"method\": \"MOBILE_MONEY\",\n  \"amount\": 0,\n  \"simulateFailure\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/payments"
+          }
+        },
+        { "name": "List payments", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/payments" } },
+        {
+          "name": "Receipt",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/payments/1/receipt" }
+        },
+        {
+          "name": "Void payment (manager/owner)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Incorrect receipt printed\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/payments/1/void"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Dashboard, Reports & Audit",
+      "item": [
+        { "name": "Dashboard", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/dashboard?facilityId=1" } },
+        {
+          "name": "Reports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reports?from=2026-01-01&to=2026-12-31&facilityId=1"
+          }
+        },
+        {
+          "name": "Audit logs",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/audit-logs?action=ENTRY&limit=50" }
+        }
+      ]
+    }
+  ]
+}
