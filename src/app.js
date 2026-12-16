@@ -15,6 +15,9 @@ const allowedOrigins = config.corsOrigin.split(',').map((origin) => origin.trim(
 function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  // Set TRUST_PROXY=1 when running behind a single reverse proxy / tunnel so
+  // express-rate-limit can use the forwarded client IP instead of throwing.
+  app.set('trust proxy', Number(process.env.TRUST_PROXY || 0));
   app.use(helmet());
   app.use(
     cors({
