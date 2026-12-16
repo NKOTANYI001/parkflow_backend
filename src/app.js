@@ -1,5 +1,6 @@
 'use strict';
 
+const path = require('node:path');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -30,6 +31,19 @@ function createApp() {
   app.use(globalLimiter);
   app.use(express.json({ limit: '256kb' }));
   app.use('/api', routes);
+
+  // Optional single-origin demo hosting: serve the built React app from the API
+  // process (set SERVE_STATIC_DIR to the frontend's dist/ folder). The SPA
+  // fallback must not swallow /api routes.
+  const staticDir = process.env.SERVE_STATIC_DIR;
+  if (staticDir) {
+    const root = path.resolve(staticDir);
+    app.use(express.static(root));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api/')) return next();
+      return res.sendFile(path.join(root, 'index.html'));
+    });
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);
