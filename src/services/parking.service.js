@@ -277,6 +277,54 @@ function checkoutQuote(sessionId, user, db = getDb()) {
   return quote;
 }
 
+/** Authorized manager confirmation: completes a session without a payment. */
+function confirmCheckout(sessionId, reason, user) {
+  const db = getDb();
+  const session = findActiveSession(sessionId, db);
+  if (!session) throw notFound('Session not found');
+  assertFacility(user, session.facility_id);
+  if (session.status !== 'ACTIVE') throw conflict('Session is not active');
+
+  return withTransaction(() => {
+    const current = db
+      .prepare("SELECT * FROM parking_sessions WHERE id = ? AND status = 'ACTIVE'")
+      .get(sessionId);
+    if (!current) throw conflict('Session is no longer active');
+    const at = nowIso();
+    const quote = calculateQuote(current, at, db);
+    const minutes = durationMinutes(current.entry_time, at);
+    db.prepare(
+      `UPDATE parking_sessions
+       SET status = 'COMPLETED', exit_time = @at, duration_minutes = @minutes,
+           fee_amount = @fee, completed_by = @userId
+       WHERE id = @id`,
+    ).run({ at, minutes, fee: quote.fee, userId: user.id, id: sessionId });
+    db.prepare("UPDATE slots SET status = 'AVAILABLE' WHERE id = ?").run(current.slot_id);
+    logAudit(
+      {
+        userId: user.id,
+        action: 'CHECKOUT_CONFIRM',
+        entityType: 'parking_sessions',
+        entityId: sessionId,
+        facilityId: current.facility_id,
+        details: { ticket: current.ticket_number, fee: quote.fee, reason },
+      },
+      db,
+    );
+    return {
+      session: {
+        id: sessionId,
+        status: 'COMPLETED',
+        feeAmount: quote.fee,
+        durationMinutes: minutes,
+        exitTime: at,
+      },
+      slot: { id: current.slot_id, status: 'AVAILABLE' },
+      quote,
+    };
+  });
+}
+
 module.exports = {
   normalizePlate,
   listFacilities,
@@ -285,5 +333,6 @@ module.exports = {
   registerEntry,
   listActiveSessions,
   checkoutQuote,
+  confirmCheckout,
   findActiveSession,
 };

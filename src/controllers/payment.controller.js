@@ -1,0 +1,21 @@
+'use strict';
+
+const { ok } = require('../utils/response');
+const { wrap } = require('../middleware/validate');
+const { createPayment, getReceipt, voidPayment, listPayments } = require('../services/payment.service');
+
+const createPaymentHandler = wrap((req, res) => ok(res, createPayment(req.valid.body, req.user), 201));
+
+const receiptHandler = wrap((req, res) =>
+  ok(res, { receipt: getReceipt(req.valid.params.paymentId, req.user) }),
+);
+
+const voidHandler = wrap((req, res) =>
+  ok(res, { payment: voidPayment(req.valid.params.paymentId, req.valid.body.reason, req.user) }),
+);
+
+const listPaymentsHandler = wrap((req, res) =>
+  ok(res, { payments: listPayments(req.user, req.valid?.query || {}) }),
+);
+
+module.exports = { createPaymentHandler, receiptHandler, voidHandler, listPaymentsHandler };

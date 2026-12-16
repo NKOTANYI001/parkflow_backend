@@ -2,7 +2,12 @@
 
 const { ok } = require('../utils/response');
 const { wrap } = require('../middleware/validate');
-const { registerEntry, listActiveSessions, checkoutQuote } = require('../services/parking.service');
+const {
+  registerEntry,
+  listActiveSessions,
+  checkoutQuote,
+  confirmCheckout,
+} = require('../services/parking.service');
 
 const entryHandler = wrap((req, res) => ok(res, registerEntry(req.valid.body, req.user), 201));
 
@@ -19,4 +24,8 @@ const checkoutHandler = wrap((req, res) =>
   ok(res, { quote: checkoutQuote(req.valid.body.sessionId, req.user) }),
 );
 
-module.exports = { entryHandler, sessionsHandler, quoteHandler, checkoutHandler };
+const confirmHandler = wrap((req, res) =>
+  ok(res, confirmCheckout(req.valid.body.sessionId, req.valid.body.reason, req.user)),
+);
+
+module.exports = { entryHandler, sessionsHandler, quoteHandler, checkoutHandler, confirmHandler };

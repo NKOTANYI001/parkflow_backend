@@ -9,6 +9,7 @@ const {
   sessionsHandler,
   quoteHandler,
   checkoutHandler,
+  confirmHandler,
 } = require('../controllers/parking.controller');
 
 const router = express.Router();
@@ -45,5 +46,16 @@ router.get(
   quoteHandler,
 );
 router.post('/checkout', permit('checkout:quote'), validate(checkoutSchema), checkoutHandler);
+router.post(
+  '/confirm',
+  permit('sessions:confirm'),
+  validate(
+    z.object({
+      sessionId: z.number().int().positive(),
+      reason: z.string().trim().min(3).max(200),
+    }),
+  ),
+  confirmHandler,
+);
 
 module.exports = router;
